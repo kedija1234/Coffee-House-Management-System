@@ -1,0 +1,116 @@
+name: PR Review Pipeline
+
+# runs on every pull request
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  # ---- Job 1: Compile ----
+  compile:
+    name: Compile Java Code
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Java
+        uses: actions/setup-java@v3
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Compile all Java files
+        run: javac *.java
+
+  # ---- Job 2: Run Tests ----
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    needs: compile # only runs if compile passes
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Java
+        uses: actions/setup-java@v3
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      - name: Compile all Java files
+        run: javac *.java
+
+      - name: Run tests
+        run: java BunaHouseTest
+
+  # ---- Job 3: Code Quality Checks ----
+  code-quality:
+    name: Code Quality Checks
+    runs-on: ubuntu-latest
+    needs: compile # only runs if compile passes
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Check for empty catch blocks
+        run: |
+          if grep -rn "catch.*{" *.java | grep -A1 "catch" | grep "^--$\|^\s*}"; then
+            echo "WARNING: Possible empty catch block found"
+          fi
+
+      - name: Check for proper class structure
+        run: |
+          echo "Checking all required files exist..."
+          for file in Human.java BunaMaker.java Customer.java Order.java BunaManager.java Main.java Coffee.java BunaHouseTest.java; do
+            if [ ! -f "$file" ]; then
+              echo "MISSING FILE: $file"
+              exit 1
+            else
+              echo "FOUND: $file"
+            fi
+          done
+
+      - name: Check for print statements in tests
+        run: |
+          echo "Checking test file exists and has test methods..."
+          if grep -q "static void test" BunaHouseTest.java; then
+            echo "PASS: Test methods found in BunaHouseTest.java"
+          else
+            echo "FAIL: No test methods found"
+            exit 1
+          fi
+
+      - name: Check line count (files not empty)
+        run: |
+          for file in *.java; do
+            lines=$(wc -l < "$file")
+            echo "$file has $lines lines"
+            if [ "$lines" -lt 5 ]; then
+              echo "FAIL: $file seems too short - might be empty"
+              exit 1
+            fi
+          done
+          echo "PASS: All files have sufficient content"
+
+  # ---- Job 4: Final Report ----
+  report:
+    name: Pipeline Report
+    runs-on: ubuntu-latest
+    needs: [compile, test, code-quality] # runs after all jobs
+
+    steps:
+      - name: Print success report
+        run: |
+          echo "==============================="
+          echo "   PR REVIEW PIPELINE PASSED   "
+          echo "==============================="
+          echo "Compile      : PASSED"
+          echo "Tests        : PASSED"
+          echo "Code Quality : PASSED"
+          echo "==============================="
+          echo "This PR is ready for review!"
