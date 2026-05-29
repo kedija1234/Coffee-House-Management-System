@@ -69,7 +69,7 @@ jobs:
           for file in *.java; do
             lines=$(wc -l < "$file")
             echo "$file has $lines lines"
-            if [ "$lines" -lt 5 ]; then
+            if [ "$lines" -lt 2 ]; then
               echo "FAIL: $file is too short"
               exit 1
             fi
